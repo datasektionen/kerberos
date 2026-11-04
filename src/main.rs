@@ -46,7 +46,7 @@ fn main() {
                     let result = onboard::CardRequestBuilder::new(uid.clone(), &state.server_url)
                         .token(&state.key)
                         .file(state.file.as_mut())
-                        .onboard(state.onboard_only)
+                        .onboard_only(state.onboard_only)
                         .build(&client);
                     match result {
                         onboard::RequestResult::Success => {

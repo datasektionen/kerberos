@@ -1,6 +1,6 @@
 use std::io::Write;
 
-use reqwest::Url;
+use log::info;
 
 #[derive(Debug)]
 pub enum RequestResult {
@@ -56,6 +56,7 @@ pub struct CardRequestBuilder<'a, 'b> {
     token: Option<&'b str>,
     file: Option<&'a mut std::fs::File>,
     onboard: bool,
+    onboard_only: bool,
 }
 
 impl<'a, 'b> CardRequestBuilder<'a, 'b> {
@@ -66,6 +67,7 @@ impl<'a, 'b> CardRequestBuilder<'a, 'b> {
             token: None,
             file: None,
             onboard: false,
+            onboard_only: false,
         }
     }
 
@@ -84,14 +86,21 @@ impl<'a, 'b> CardRequestBuilder<'a, 'b> {
         self
     }
 
+    pub fn onboard_only(mut self, onboard: bool) -> Self {
+        self.onboard_only = onboard;
+        self
+    }
+
     pub fn build(self, client: &reqwest::blocking::Client) -> RequestResult {
-        let url = if self.onboard {
+        let url = if self.onboard_only {
             format!("{}/onboard", self.server_url)
+        } else if self.onboard {
+            format!("{}/card/onboard", self.server_url)
         } else {
             format!("{}/card", self.server_url)
         };
 
-        let url = if self.onboard {
+        let (body, url) = if self.onboard || self.onboard_only {
             println!("Enter the kthid for the card (e.g. \"turetek\"): ");
             std::io::stdout().flush().expect("Failed to flush stdout");
             let mut buf = String::new();
@@ -99,11 +108,12 @@ impl<'a, 'b> CardRequestBuilder<'a, 'b> {
                 .read_line(&mut buf)
                 .expect("Failed to read input from stdin");
             let kthid = buf.trim();
-            Url::parse_with_params(&url, &[("kth-id", kthid), ("card-uid", &self.uid)])
+            (format!("card-uid={}&kth-id={}", self.uid, kthid), url)
         } else {
-            Url::parse_with_params(&url, &[("card-uid", &self.uid)])
-        }
-        .expect("Failed to parse URL");
+            (format!("card-uid={}", self.uid), url)
+        };
+
+        info!("Sending request to: {}, body: {}", url, body);
 
         if let Some(file) = self.file {
             match writeln!(file, "{}", url) {
@@ -114,7 +124,9 @@ impl<'a, 'b> CardRequestBuilder<'a, 'b> {
 
         let response = client
             .post(url)
+            .body(body)
             .bearer_auth(self.token.unwrap_or_default())
+            .header("Content-Type", "application/x-www-form-urlencoded")
             .send();
 
         RequestResult::from(response)
