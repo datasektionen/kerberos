@@ -5,6 +5,7 @@ mod cli;
 mod onboard;
 mod reader;
 
+#[derive(Debug)]
 enum Event {
     Card(String),
 }
@@ -20,12 +21,14 @@ fn main() {
     thread::spawn(move || {
         let mut reader = reader::Reader::new().expect("failed to create reader");
 
+        info!("Starting reader loop");
         loop {
             reader.wait_for_change();
             let uids = reader.status_loop();
             for uid in uids {
                 tx.send(Event::Card(uid))
                     .expect("Failed to send card event");
+                info!("Sent card event");
             }
         }
     });
@@ -33,14 +36,15 @@ fn main() {
     let client = reqwest::blocking::Client::new();
     info!(
         "Starting main loop, sending card events to server at {}",
-        &state.server_url
+        state.server_url
     );
     println!("Waiting for cards...");
     for event in rx {
+        info!("Received event: {:?}", event);
         match event {
             Event::Card(uid) => {
-                info!("Received card event with UID: {}", &uid);
-                println!("Received card: {}", &uid);
+                info!("Received card event with UID: {}", uid);
+                println!("Received card: {}", uid);
 
                 'main: for i in 0..3 {
                     let result = onboard::CardRequestBuilder::new(uid.clone(), &state.server_url)
@@ -48,12 +52,13 @@ fn main() {
                         .file(state.file.as_mut())
                         .onboard_only(state.onboard_only)
                         .build(&client);
+                    info!("Result from server: {:?}", result);
                     match result {
                         onboard::RequestResult::Success => {
                             log::info!("Card event sent successfully");
                             println!("Success");
                             break;
-                        },
+                        }
                         onboard::RequestResult::NotFound => {
                             log::info!("Card not found, onboarding...");
                             println!("Card with UID {} not found, onboarding...", uid);
@@ -90,7 +95,7 @@ fn main() {
                                         log::info!("Meeting is not active");
                                         println!(
                                             "Meeting is not active, active the meeting on {}",
-                                            &state.server_url
+                                            state.server_url
                                         );
                                         break 'main;
                                     }
@@ -108,7 +113,7 @@ fn main() {
                                     onboard::RequestResult::TokenNotFound => {
                                         log::error!(
                                             "Token not found, create a token on {}",
-                                            &state.server_url
+                                            state.server_url
                                         );
                                         break 'main;
                                     }
@@ -139,12 +144,12 @@ fn main() {
                             log::info!("Meeting is not active");
                             println!(
                                 "Meeting is not active, active the meeting on {}",
-                                &state.server_url
+                                state.server_url
                             );
                             break;
                         }
                         onboard::RequestResult::TokenNotFound => {
-                            log::error!("Token not found, create a token on {}", &state.server_url);
+                            log::error!("Token not found, create a token on {}", state.server_url);
                             break;
                         }
                         onboard::RequestResult::OnboardConflict(e)
