@@ -39,8 +39,11 @@ Grab pcsc-daemon with your favorite package manager and start it with `sudo syst
 
 Plug in the card scanner and check if some kernel module isn't taking control of it for themselves. Use `lsusb` to find the card scanner ID and then the command `pcsc_scan` to see if the card scanner is successfully detected.
 
+Get a meeting id from a dSys, or if you have access do it via Karon, and run `RUST_LOG=INFO cargo run -- -k "<meeting_id>" -s https://karon.datasektionen.se`
+
+### Troubleshooting
 <details>
-<summary>pcsc_scan does not detect the device</summary>
+<summary>My pcsc_scan does not detect the device</summary>
 
 If `pcsc_scan` does not work, it might be because some kernel module is taken over control of the USB device. One way to work around this is to disable them. 
 
@@ -56,5 +59,3 @@ Rebuild your system and check with pcsc_scan again.
 
 For non-NixOS systems, good luck.
 </details>
-
-Get a meeting id from a dSys, or if you have access do it via Karon, and run `RUST_LOG=INFO cargo run -- -k "<meeting_id>" -s https://karon.datasektionen.se`
